@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Staff panel | Aryan Diagnostic</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:16px;max-width:1000px;margin:auto;color:#1d3640}
+h1,h2{color:#0c2d3a}input,select,button{padding:9px;margin:3px 0;font:inherit;border:1px solid #bcd;border-radius:6px}
+button{background:#0e7c86;color:#fff;border:0;cursor:pointer;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:.88rem}td,th{border-bottom:1px solid #dde;padding:6px;text-align:left;vertical-align:top}
+.scroll{overflow-x:auto}.box{border:1px solid #cfe3e6;border-radius:10px;padding:14px;margin:14px 0}#m{font-weight:700}
+</style></head><body>
+<h1>Staff panel</h1>
+<div class="box row"><input id="api" placeholder="Backend URL"><input id="key" type="password" placeholder="Admin key"><button onclick="loadAll()">Login / Refresh</button></div>
+<div id="m"></div>
+
+<div class="box"><h2>Bookings</h2><div class="scroll"><table id="tb"></table></div></div>
+
+<div class="box"><h2>Add report</h2><p>Report PDF ko Google Drive me upload karke "Anyone with link" share link yahan paste karo.</p>
+<div class="row"><input id="r1" placeholder="Report ID (ADC1024)"><input id="r2" placeholder="Patient phone (10 digit)"><input id="r3" placeholder="Patient name"><input id="r4" placeholder="Report link (https://...)"><button onclick="addReport()">Save report</button></div></div>
+
+<div class="box"><h2>Add test</h2>
+<div class="row"><input id="t1" placeholder="Test name"><input id="t2" placeholder="Category"><input id="t3" type="number" placeholder="Price"><input id="t4" placeholder="Sample (Blood)"><input id="t5" placeholder="Report time (Same day)"><button onclick="addTest()">Add test</button></div></div>
+
+<div class="box"><h2>Messages</h2><div class="scroll"><table id="te"></table></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+$('api').value=localStorage.getItem('adc_api')||'';
+const note=(t,ok)=>{$('m').textContent=t;$('m').style.color=ok?'#17724a':'#b3261e'};
+async function call(method,path,body){
+  const r=await fetch($('api').value.replace(/\/$/,'')+path,{method,headers:{'Content-Type':'application/json','x-admin-key':$('key').value},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'Error'); return d;
+}
+function fill(tbl,heads,rows){
+  tbl.replaceChildren(); const h=tbl.insertRow(); heads.forEach(x=>{const c=document.createElement('th');c.textContent=x;h.append(c)});
+  rows.forEach(r=>{const tr=tbl.insertRow(); r.forEach(v=>{const td=tr.insertCell(); if(v instanceof Node) td.append(v); else td.textContent=v})});
+}
+async function loadAll(){
+  try{
+    localStorage.setItem('adc_api',$('api').value);
+    const b=await call('GET','/api/admin/bookings');
+    fill($('tb'),['Date','Name','Phone','Type','Tests','Address','Status'],b.map(x=>{
+      const s=document.createElement('select'); ['new','confirmed','collected','done','cancelled'].forEach(o=>{const op=new Option(o,o);s.add(op)}); s.value=x.status;
+      s.onchange=()=>call('PATCH','/api/admin/bookings/'+x._id,{status:s.value}).then(()=>note('Updated',true)).catch(e=>note(e.message));
+      return [x.date+' '+x.slot,x.name,x.phone,x.type,x.tests,x.address,s]}));
+    const e=await call('GET','/api/admin/enquiries');
+    fill($('te'),['Time','Name','Phone','Message'],e.map(x=>[new Date(x.createdAt).toLocaleString(),x.name,x.phone,x.message]));
+    note('Logged in',true);
+  }catch(err){note(err.message)}
+}
+async function addReport(){try{await call('POST','/api/admin/reports',{reportId:$('r1').value,phone:$('r2').value,patientName:$('r3').value,url:$('r4').value});note('Report saved',true);['r1','r2','r3','r4'].forEach(i=>$(i).value='')}catch(e){note(e.message)}}
+async function addTest(){try{await call('POST','/api/admin/tests',{name:$('t1').value,category:$('t2').value,price:$('t3').value,sample:$('t4').value,reportTime:$('t5').value});note('Test added',true);['t1','t2','t3','t4','t5'].forEach(i=>$(i).value='')}catch(e){note(e.message)}}
+</script></body></html>
