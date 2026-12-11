@@ -230,5 +230,25 @@ $('enqForm').onsubmit = async e => {
 };
 loadTests();
 </script>
+  <script>
+document.addEventListener("click", function (e) {
+  var btn = e.target.closest("button, input[type=submit]");
+  if (!btn) return;
+  var text = (btn.innerText || btn.value || "").trim();
+  var title;
+  if (text === "Confirm booking") title = "New Test Booking - Aryan Diagnostic";
+  else if (text === "Send message") title = "New Message - Aryan Diagnostic";
+  else return;
+  var box = btn.closest("form") || btn.parentElement;
+  if (box.checkValidity && !box.checkValidity()) return;
+  var msg = title + "\n";
+  box.querySelectorAll("input, select, textarea").forEach(function (el) {
+    if (!el.value || el.type === "submit" || el.type === "hidden") return;
+    var label = (el.labels && el.labels[0] && el.labels[0].innerText.trim()) || el.placeholder || el.name || "Detail";
+    msg += label + ": " + el.value + "\n";
+  });
+  window.open("https://wa.me/919434267158?text=" + encodeURIComponent(msg));
+});
+</script>
 </body>
 </html>
